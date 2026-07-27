@@ -76,7 +76,7 @@ abstract class AbstractDbValidator extends AbstractValidator implements AdapterA
      */
     public function __construct(array $options)
     {
-        $optionsData = new Options($options);
+        $optionsData = new Options(...$options);
 
         $this->adapter = $optionsData->adapter;
         $this->table   = $optionsData->table;
@@ -84,7 +84,7 @@ abstract class AbstractDbValidator extends AbstractValidator implements AdapterA
         $this->exclude = $optionsData->exclude;
         $this->select  = $optionsData->select;
 
-        parent::__construct($optionsData->params);
+        parent::__construct($options);
     }
 
     /**

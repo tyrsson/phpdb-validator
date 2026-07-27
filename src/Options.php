@@ -44,52 +44,22 @@ use function is_string;
  *
  * @api
  */
-final readonly class Options
+final class Options
 {
-    public AdapterInterface $adapter;
+    public readonly TableIdentifier|string $table;
 
-    public TableIdentifier $table;
+    public readonly array|Closure|PredicateInterface|Where|string|null $exclude;
 
-    public string $field;
-
-    public ?Select $select;
-
-    /** @var array{field: string, value: scalar}|Closure|PredicateInterface|Where|string|null */
-    public array|Closure|PredicateInterface|Where|string|null $exclude;
-
-    /** @var ParentOptionsArgument Remaining options passed through to the parent validator */
-    public array $params;
-
-    /**
-     * @param OptionsArgument $options
-     * @throws InvalidArgumentException
-     */
-    public function __construct(array $options)
-    {
-        $this->adapter = $this->getAdapterOption($options);
-        $this->table   = $this->getTableOption($options);
-        $this->field   = $this->getFieldOption($options);
-        $this->exclude = $this->getExcludeOption($options);
-        $this->select  = $this->getSelectOption($options);
-
-        /** @var ParentOptionsArgument $options */
-        $this->params = $options;
-    }
-
-    /**
-     * @param OptionsArgument $options
-     * @throws InvalidArgumentException
-     */
-    private function getAdapterOption(array &$options): AdapterInterface
-    {
-        $adapter = $options['adapter'] ?? null;
-        unset($options['adapter']);
-
-        if (! $adapter instanceof AdapterInterface) {
-            throw new InvalidArgumentException('Adapter option missing.');
-        }
-
-        return $adapter;
+    public function __construct(
+        public readonly AdapterInterface $adapter,
+        TableIdentifier|array|string $table,
+        public readonly string $field,
+        public readonly ?Select $select = null,
+        array|Closure|PredicateInterface|Where|string|null $exclude = null,
+    ) {
+        $this->validateField();
+        $this->table   = $this->getTableOption($table);
+        $this->exclude = $this->getExcludeOption($exclude);
     }
 
     /**
@@ -113,41 +83,15 @@ final readonly class Options
     }
 
     /**
-     * @param OptionsArgument $options
      * @throws InvalidArgumentException
      */
-    private function getFieldOption(array &$options): string
+    private function getTableOption(TableIdentifier|array|string $table): TableIdentifier
     {
-        $field = $options['field'] ?? '';
-        unset($options['field']);
-
-        if ('' === $field) {
-            throw new InvalidArgumentException('Field option missing.');
+        $schema = null;
+        if (is_array($table)) {
+            $schema = $table['schema'] ?? null;
+            $table  = $table['table'] ?? null;
         }
-
-        return $field;
-    }
-
-    /**
-     * @param OptionsArgument $options
-     */
-    private function getSelectOption(array &$options): ?Select
-    {
-        $select = $options['select'] ?? null;
-        unset($options['select']);
-
-        return $select instanceof Select ? $select : null;
-    }
-
-    /**
-     * @param OptionsArgument $options
-     * @throws InvalidArgumentException
-     */
-    private function getTableOption(array &$options): TableIdentifier
-    {
-        $table  = $options['table'] ?? null;
-        $schema = $options['schema'] ?? null;
-        unset($options['table'], $options['schema']);
 
         return match (true) {
             $table instanceof TableIdentifier && null !== $schema => throw new InvalidArgumentException(
@@ -157,5 +101,15 @@ final readonly class Options
             is_string($table) && '' !== $table => new TableIdentifier($table, $schema),
             default => throw new InvalidArgumentException('Table option missing.'),
         };
+    }
+
+    /**
+     * @throws InvalidArgumentException
+     */
+    private function validateField(): void
+    {
+        if ('' === $this->field) {
+            throw new InvalidArgumentException('Field can not be an empty string.');
+        }
     }
 }
